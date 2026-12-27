@@ -328,10 +328,8 @@ class HCloudZonesClient:
         # First try zone.get_rrset_all() - the proper hcloud API
         gr = getattr(zone, 'get_rrset_all', None)
         if callable(gr):
-            try:
-                return gr() or []
-            except Exception:
-                pass
+            # Errors must propagate, [] would mean the zone has no records
+            return gr() or []
 
         # Fallback: check zone.rrsets attribute (for tests/mocks)
         rrsets = getattr(zone, 'rrsets', None)
@@ -341,8 +339,5 @@ class HCloudZonesClient:
         # Final fallback: try zones client method (legacy)
         gr = getattr(self._zones, 'get_rrset_all', None)
         if callable(gr):
-            try:
-                return gr(zone) or []
-            except Exception:
-                return []
+            return gr(zone) or []
         return []

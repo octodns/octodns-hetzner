@@ -475,16 +475,15 @@ class TestHCloudAdapter(TestCase):
         z = ZoneWithoutRRSets()
         orig_get_rrset_all = FakeZones.get_rrset_all
 
-        # Test get_rrset_all raising exception -> return []
-        # This tests the except Exception block on lines 384-385
+        # A failed listing is raised, not read as a zone with no records
         def get_rrset_all_raises(zone):
             raise RuntimeError("get_rrset_all failed")
 
         # Replace on instance
         self.client._zones.get_rrset_all = get_rrset_all_raises
         try:
-            rrsets = self.client._get_rrsets(z)
-            self.assertEqual([], rrsets)
+            with self.assertRaises(RuntimeError):
+                self.client._get_rrsets(z)
         finally:
             self.client._zones.get_rrset_all = orig_get_rrset_all
 
@@ -507,9 +506,9 @@ class TestHCloudAdapter(TestCase):
             rrsets = []
 
         z = ZoneWithFailingMethod()
-        # Should fall back to zone.rrsets attribute
-        rrsets = self.client._get_rrsets(z)
-        self.assertEqual([], rrsets)
+        # Should not fall back to the zone.rrsets attribute
+        with self.assertRaises(RuntimeError):
+            self.client._get_rrsets(z)
 
     def test_get_rrsets_empty_rrsets_attribute(self):
         """Test that empty rrsets list is returned correctly."""
