@@ -23,6 +23,12 @@ from .strategies import HCloudStrategy
 # TODO: remove __VERSION__ with the next major version release
 __version__ = __VERSION__ = '3.0.0'
 
+# Record.managed_by and the record argument to supports_warn_or_except
+# both arrived after octoDNS 1.23.0. This flag and the helpers that use
+# it can be removed once octodns>1.23.0 is this provider's minimum
+# required version.
+_HAS_MANAGED_BY = hasattr(Record, "managed_by")
+
 __all__ = [
     "HetznerProvider",
     "HetznerClientException",
@@ -104,6 +110,12 @@ class HetznerProvider(BaseProvider):
                 "It should be installed automatically. Please reinstall octodns-hetzner "
                 "or ensure your environment can import 'hcloud'."
             ) from e
+
+    def _supports_warn_or_except(self, msg, fallback, record):
+        if _HAS_MANAGED_BY:
+            self.supports_warn_or_except(msg, fallback, record=record)
+        else:
+            self.supports_warn_or_except(msg, fallback)
 
     def _append_dot(self, value):
         if value == "@" or value[-1] == ".":
@@ -283,10 +295,11 @@ class HetznerProvider(BaseProvider):
             if record.ttl < self.MIN_TTL:
                 msg = f"ttl {record.ttl} is not supported by Hetzner, {record.fqdn}"
                 fallback = f"clamping to {self.MIN_TTL}"
-                self.supports_warn_or_except(msg, fallback)
+                self._supports_warn_or_except(msg, fallback, record)
                 record = record.copy()
                 record.ttl = self.MIN_TTL
-                desired.add_record(record, replace=True)
+                # lenient since the zone already accepted the record
+                desired.add_record(record, replace=True, lenient=True)
 
         return super()._process_desired_zone(desired)
 
